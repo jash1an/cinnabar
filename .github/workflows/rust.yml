@@ -22,17 +22,19 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: core/go.mod
+          cache-dependency-path: go.work.sum
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build Go bedrock-core and Rust release binary
+      - name: Build Go core and Rust release binary
         run: |
-          mkdir -p dist
-          (cd core && go build -o ../dist/bedrock-core .)
+          make core || (cd core && go build ./...)
           cargo build --release --bin cinnabar
+          mkdir -p dist
           cp target/release/cinnabar dist/
+          find core .local -maxdepth 3 -type f -executable -exec cp {} dist/ \; 2>/dev/null || true
 
       - name: Upload playable Linux bundle
         uses: actions/upload-artifact@v4
