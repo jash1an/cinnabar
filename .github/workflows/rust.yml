@@ -1,0 +1,53 @@
+name: Rust
+
+on:
+  push:
+    branches: [ "dev" ]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libudev-dev \
+            libwayland-dev \
+            libasound2-dev \
+            libx11-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libvulkan-dev \
+            pkg-config \
+            build-essential
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: go.work.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build Go core and Rust release binary
+        run: |
+          make core || (cd core && go build ./...)
+          cargo build --release --bin cinnabar
+          mkdir -p dist
+          cp target/release/cinnabar dist/
+          find core .local -maxdepth 3 -type f -executable -exec cp {} dist/ \; 2>/dev/null || true
+
+      - name: Upload playable Linux bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinnabar-linux-x86_64
+          path: dist/
